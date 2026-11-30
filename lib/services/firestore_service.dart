@@ -65,27 +65,36 @@ Future<void> saveExerciseProgress({
   required String routineTitle,
   required String exerciseId,
   required String exerciseName,
-  required String peso,
-  required String reps,
+  required TrackingType trackingType,
+  required String registro,
+  String? peso,
+  String? reps,
+  String? duracion,
+  String? distancia,
 }) {
-  final registro = '$peso kg x $reps reps';
+  final Map<String, dynamic> datosBase = {
+    'uid': uid,
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'trackingType': trackingType.name,
+    'registro': registro,
+    'fecha': Timestamp.now(),
+    if (peso != null && peso.isNotEmpty) 'peso': peso,
+    if (reps != null && reps.isNotEmpty) 'reps': reps,
+    if (duracion != null && duracion.isNotEmpty) 'duracion': duracion,
+    if (distancia != null && distancia.isNotEmpty) 'distancia': distancia,
+  };
 
   CollectionReference historial =
       FirebaseFirestore.instance.collection('historial_series');
 
   historial
       .add({
-        'uid': uid,
+        ...datosBase,
         'routineId': routineId,
         'routineTitle': routineTitle,
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'peso': peso,
-        'reps': reps,
-        'registro': registro,
-        'fecha': Timestamp.now(),
       })
-      .then((value) => print('Serie guardada en historial'))
+      .then((value) => print('Registro guardado en historial'))
       .catchError((error) => print('Error al guardar en historial: $error'));
 
   CollectionReference progreso =
@@ -93,15 +102,7 @@ Future<void> saveExerciseProgress({
 
   return progreso
       .doc('${uid}_$exerciseId')
-      .set({
-        'uid': uid,
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'peso': peso,
-        'reps': reps,
-        'registro': registro,
-        'fecha': Timestamp.now(),
-      })
+      .set(datosBase)
       .then((value) => print('Progreso de ejercicio actualizado'))
       .catchError((error) => print('Error al actualizar progreso: $error'));
 }

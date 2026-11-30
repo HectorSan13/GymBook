@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/exercise.dart';
 import '../models/routine.dart';
 import '../services/active_workout_service.dart';
 import 'package:provider/provider.dart';
@@ -16,8 +17,11 @@ class ActiveWorkoutScreen extends StatefulWidget {
 }
 
 class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
-  final TextEditingController _weightController = TextEditingController();
-  final TextEditingController _repsController = TextEditingController();
+  final TextEditingController _primaryController = TextEditingController();
+  final TextEditingController _secondaryController = TextEditingController();
+
+  // Permite ajustar manualmente el tipo de registro durante la sesión
+  final Map<String, TrackingType> _manualTrackingOverrides = {};
 
   @override
   void initState() {
@@ -28,31 +32,98 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
 
   @override
   void dispose() {
-    _weightController.dispose();
-    _repsController.dispose();
+    _primaryController.dispose();
+    _secondaryController.dispose();
     super.dispose();
   }
 
-  Future<void> _guardarSerie() async {
-    final peso = _weightController.text.trim();
-    final reps = _repsController.text.trim();
+  TrackingType _getTrackingType(Exercise exercise) {
+    return _manualTrackingOverrides[exercise.id] ?? exercise.effectiveTrackingType;
+  }
 
-    if (peso.isEmpty || reps.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa el peso y las repeticiones.')),
-      );
-      return;
+  String _labelForType(TrackingType type) {
+    switch (type) {
+      case TrackingType.weightAndReps:
+        return 'Peso y reps';
+      case TrackingType.repsOnly:
+        return 'Solo reps';
+      case TrackingType.duration:
+        return 'Tiempo';
+      case TrackingType.cardio:
+        return 'Cardio';
+    }
+  }
+
+  void _limpiarCampos() {
+    _primaryController.clear();
+    _secondaryController.clear();
+  }
+
+  Future<void> _guardarSerie(Exercise ejercicioActual, TrackingType tipoActual) async {
+    final v1 = _primaryController.text.trim();
+    final v2 = _secondaryController.text.trim();
+
+    String registro = '';
+    String? peso;
+    String? reps;
+    String? duracion;
+    String? distancia;
+
+    switch (tipoActual) {
+      case TrackingType.weightAndReps:
+        if (v1.isEmpty || v2.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ingresa el peso y las repeticiones.')),
+          );
+          return;
+        }
+        peso = v1;
+        reps = v2;
+        registro = '$v1 kg x $v2 reps';
+        break;
+
+      case TrackingType.repsOnly:
+        if (v1.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ingresa las repeticiones.')),
+          );
+          return;
+        }
+        reps = v1;
+        peso = v2.isEmpty ? null : v2;
+        registro = v2.isEmpty ? '$v1 reps' : '$v1 reps (+$v2 kg)';
+        break;
+
+      case TrackingType.duration:
+        if (v1.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ingresa el tiempo en segundos.')),
+          );
+          return;
+        }
+        duracion = v1;
+        registro = '$v1 seg';
+        break;
+
+      case TrackingType.cardio:
+        if (v1.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ingresa los minutos de cardio.')),
+          );
+          return;
+        }
+        duracion = v1;
+        distancia = v2.isEmpty ? null : v2;
+        registro = v2.isEmpty ? '$v1 min' : '$v1 min • $v2 km';
+        break;
     }
 
     final uid = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
     final service = ActiveWorkoutService.instance;
-    final ejercicioActual = widget.routine.exercises[service.currentExerciseIndex];
-    final registro = '$peso kg x $reps reps';
 
     service.addSet(ejercicioActual.id, registro);
 
-    _weightController.clear();
-    _repsController.clear();
+    _limpiarCampos();
     FocusScope.of(context).unfocus();
 
     await saveExerciseProgress(
@@ -61,14 +132,128 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
       routineTitle: widget.routine.title,
       exerciseId: ejercicioActual.id,
       exerciseName: ejercicioActual.name,
+      trackingType: tipoActual,
+      registro: registro,
       peso: peso,
       reps: reps,
+      duracion: duracion,
+      distancia: distancia,
     );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Serie guardada en Firebase: $registro')),
+      SnackBar(content: Text('Registro guardado en Firebase: $registro')),
     );
+  }
+
+  // Campos de entrada dinámicos según el tipo de ejercicio
+  Widget _buildTrackingInputs(TrackingType tipoActual) {
+    switch (tipoActual) {
+      case TrackingType.weightAndReps:
+        return Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _primaryController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Peso (kg)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _secondaryController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Repeticiones',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+
+      case TrackingType.repsOnly:
+        return Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _primaryController,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Repeticiones',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _secondaryController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Lastre kg (opc.)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+
+      case TrackingType.duration:
+        return TextField(
+          controller: _primaryController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: 'Tiempo (segundos)',
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+          ),
+        );
+
+      case TrackingType.cardio:
+        return Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _primaryController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Minutos',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: TextField(
+                controller: _secondaryController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                  labelText: 'Distancia km (opc.)',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+    }
   }
 
   // Finalizar entrenamiento y registrar calorías + tiempo en Progreso
@@ -213,8 +398,8 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         final ejercicios = widget.routine.exercises;
         final index = service.currentExerciseIndex;
         final ejercicioActual = ejercicios[index];
+        final tipoActual = _getTrackingType(ejercicioActual);
         final seriesActuales = service.seriesDeHoy[ejercicioActual.id] ?? [];
-        final textoPesoAnterior = service.pesoAnterior[ejercicioActual.id] ?? 'Sin registro previo';
 
         return Scaffold(
           appBar: AppBar(
@@ -364,42 +549,56 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                       exerciseId: ejercicioActual.id,
                       isDarkMode: isDarkMode,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
 
-                    // Inputs de Peso y Repeticiones
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _weightController,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            decoration: InputDecoration(
-                              labelText: 'Peso (kg)',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(15),
+                    // Selector de modo de registro
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: TrackingType.values.map((type) {
+                          final isSelected = tipoActual == type;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(
+                                _labelForType(type),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: isSelected
+                                      ? (isDarkMode ? Colors.black : Colors.white)
+                                      : (isDarkMode ? Colors.white70 : Colors.black87),
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: TextField(
-                            controller: _repsController,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              labelText: 'Repeticiones',
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(15),
+                              selected: isSelected,
+                              showCheckmark: false,
+                              selectedColor: isDarkMode ? Colors.white : Colors.black,
+                              backgroundColor: isDarkMode ? Colors.grey[900] : Colors.grey[100],
+                              side: BorderSide(
+                                color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!,
                               ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              onSelected: (_) {
+                                setState(() {
+                                  _manualTrackingOverrides[ejercicioActual.id] = type;
+                                  _limpiarCampos();
+                                });
+                              },
                             ),
-                          ),
-                        ),
-                      ],
+                          );
+                        }).toList(),
+                      ),
                     ),
+                    const SizedBox(height: 14),
+
+                    // Inputs según el tipo de ejercicio
+                    _buildTrackingInputs(tipoActual),
                     const SizedBox(height: 16),
 
                     ElevatedButton(
-                      onPressed: _guardarSerie,
+                      onPressed: () => _guardarSerie(ejercicioActual, tipoActual),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDarkMode ? Colors.white : Colors.black,
                         foregroundColor: isDarkMode ? Colors.black : Colors.white,
@@ -408,9 +607,11 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: const Text(
-                        'Guardar Serie',
-                        style: TextStyle(
+                      child: Text(
+                        tipoActual == TrackingType.cardio || tipoActual == TrackingType.duration
+                            ? 'Guardar Registro'
+                            : 'Guardar Serie',
+                        style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
                         ),
@@ -473,7 +674,10 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                       children: [
                         if (index > 0)
                           OutlinedButton.icon(
-                            onPressed: () => service.previousExercise(),
+                            onPressed: () {
+                              _limpiarCampos();
+                              service.previousExercise();
+                            },
                             icon: Icon(
                               Icons.arrow_back,
                               color: isDarkMode ? Colors.white : Colors.black,
@@ -498,6 +702,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                         ElevatedButton.icon(
                           onPressed: () {
                             if (index < ejercicios.length - 1) {
+                              _limpiarCampos();
                               service.nextExercise();
                             } else {
                               _finalizarEntrenamiento();
@@ -600,7 +805,7 @@ class _PreviousWeightCardState extends State<_PreviousWeightCard> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  'Peso anterior: $pesoTexto',
+                  'Último registro: $pesoTexto',
                   style: TextStyle(
                     color: widget.isDarkMode ? Colors.white : Colors.black,
                     fontSize: 15,
