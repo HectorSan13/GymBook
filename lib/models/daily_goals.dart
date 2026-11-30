@@ -25,10 +25,11 @@ class DailyGoals {
     };
   }
 
-  factory DailyGoals.fromMap(Map<String, dynamic> map) {
+  factory DailyGoals.fromMap(Map<String, dynamic>? map) {
+    if (map == null) return const DailyGoals();
     return DailyGoals(
-      targetCalories: map['targetCalories'] ?? 500,
-      targetMinutes: map['targetMinutes'] ?? 45,
+      targetCalories: (map['targetCalories'] as num?)?.toInt() ?? 500,
+      targetMinutes: (map['targetMinutes'] as num?)?.toInt() ?? 45,
     );
   }
 }

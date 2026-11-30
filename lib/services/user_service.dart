@@ -45,6 +45,16 @@ Future<void> eliminarCuenta() async {
     await rutina.reference.delete();
   }
 
+  // Borramos sus sesiones de entrenamiento en users/{uid}/sessions
+  final sesiones = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(user.uid)
+      .collection('sessions')
+      .get();
+  for (final sesion in sesiones.docs) {
+    await sesion.reference.delete();
+  }
+
   // Borramos su documento de users
   await FirebaseFirestore.instance.collection('users').doc(user.uid).delete();
 

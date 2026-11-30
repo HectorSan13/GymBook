@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:gymbook/main.dart';
-import 'package:gymbook/data/dummy_data.dart';
 import 'package:gymbook/models/routine.dart';
 import 'package:gymbook/services/firestore_service.dart';
 import 'package:gymbook/widgets/daily_progress_rings.dart';
@@ -31,30 +30,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
       MaterialPageRoute(
         builder: (context) => const CreateRoutineScreen(),
       ),
-    );
-  }
-
-  Future<void> _cargarRutinasDeEjemplo(String uid) async {
-    await addRoutine(
-      uid,
-      'Día de Pecho y Tríceps',
-      [
-        ...temp_exercises[0].exercises.take(3).map((e) => e.id),
-        ...temp_exercises[3].exercises.take(2).map((e) => e.id),
-      ],
-    );
-    await addRoutine(
-      uid,
-      'Día de Espalda y Bíceps',
-      [
-        ...temp_exercises[1].exercises.take(3).map((e) => e.id),
-        ...temp_exercises[3].exercises.skip(1).take(2).map((e) => e.id),
-      ],
-    );
-    await addRoutine(
-      uid,
-      'Día de Pierna (Cuádriceps)',
-      temp_exercises[5].exercises.take(4).map((e) => e.id).toList(),
     );
   }
 
@@ -196,37 +171,19 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                 final docs = snapshot.data?.docs ?? [];
 
                 if (docs.isEmpty) {
-                  return Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(15.0),
-                        child: Text(
-                          'Toca + para crear tu primera rutina.',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            color: isDarkMode
-                                ? Colors.white70
-                                : Colors.black87,
-                          ),
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24.0),
+                    child: Center(
+                      child: Text(
+                        'Toca + para crear tu primera rutina.',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: isDarkMode
+                              ? Colors.white70
+                              : Colors.black87,
                         ),
                       ),
-                      OutlinedButton(
-                        onPressed: () => _cargarRutinasDeEjemplo(uid),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor:
-                          isDarkMode ? Colors.white : Colors.black,
-                          side: BorderSide(
-                            color: isDarkMode
-                                ? Colors.grey[700]!
-                                : Colors.grey[400]!,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        child: const Text('Cargar rutinas de ejemplo'),
-                      ),
-                    ],
+                    ),
                   );
                 }
 

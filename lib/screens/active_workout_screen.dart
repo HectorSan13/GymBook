@@ -358,55 +358,11 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Tarjeta de peso anterior
-                    StreamBuilder<DocumentSnapshot>(
-                      stream: getLastExerciseProgressStream(uid, ejercicioActual.id),
-                      builder: (context, snapshot) {
-                        String pesoDesdeFirebase = 'Sin registro previo';
-
-                        if (snapshot.connectionState == ConnectionState.waiting) {
-                          pesoDesdeFirebase = 'Cargando...';
-                        } else if (snapshot.hasData &&
-                            snapshot.data != null &&
-                            snapshot.data!.exists) {
-                          final data = snapshot.data!.data() as Map<String, dynamic>;
-                          pesoDesdeFirebase = data['registro'] ?? 'Sin registro previo';
-                        }
-
-                        return Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: isDarkMode
-                                ? Colors.grey[900]
-                                : Colors.grey[100],
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.history,
-                                color: isDarkMode ? Colors.white : Colors.black,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Peso anterior: $pesoDesdeFirebase',
-                                  style: TextStyle(
-                                    color: isDarkMode
-                                        ? Colors.white
-                                        : Colors.black,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                    // Tarjeta de peso anterior (optimizada sin parpadeos)
+                    _PreviousWeightCard(
+                      uid: uid,
+                      exerciseId: ejercicioActual.id,
+                      isDarkMode: isDarkMode,
                     ),
                     const SizedBox(height: 16),
 
@@ -568,6 +524,91 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                 ),
               ),
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// Tarjeta de peso anterior optimizada: mantiene la conexión a Firebase
+// solo por ejercicio y no se reinicia con el avance del cronómetro por segundo.
+class _PreviousWeightCard extends StatefulWidget {
+  final String uid;
+  final String exerciseId;
+  final bool isDarkMode;
+
+  const _PreviousWeightCard({
+    required this.uid,
+    required this.exerciseId,
+    required this.isDarkMode,
+  });
+
+  @override
+  State<_PreviousWeightCard> createState() => _PreviousWeightCardState();
+}
+
+class _PreviousWeightCardState extends State<_PreviousWeightCard> {
+  Stream<DocumentSnapshot>? _stream;
+
+  @override
+  void initState() {
+    super.initState();
+    _initStream();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PreviousWeightCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid || oldWidget.exerciseId != widget.exerciseId) {
+      _initStream();
+    }
+  }
+
+  void _initStream() {
+    _stream = getLastExerciseProgressStream(widget.uid, widget.exerciseId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot>(
+      stream: _stream,
+      builder: (context, snapshot) {
+        String pesoTexto = 'Sin registro previo';
+
+        if (snapshot.hasData && snapshot.data != null && snapshot.data!.exists) {
+          final data = snapshot.data!.data() as Map<String, dynamic>?;
+          if (data != null && data['registro'] != null) {
+            pesoTexto = data['registro'];
+          }
+        }
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: widget.isDarkMode ? Colors.grey[900] : Colors.grey[100],
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.history,
+                color: widget.isDarkMode ? Colors.white : Colors.black,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Peso anterior: $pesoTexto',
+                  style: TextStyle(
+                    color: widget.isDarkMode ? Colors.white : Colors.black,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
         );
       },

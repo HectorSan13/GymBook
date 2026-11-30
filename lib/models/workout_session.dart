@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class WorkoutSession {
   final String id;
   final DateTime date;
@@ -15,11 +17,10 @@ class WorkoutSession {
     required this.routineTitle,
   });
 
-  // Listo para integración futura con Cloud Firestore
   Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'date': date.toIso8601String(),
+      'date': Timestamp.fromDate(date),
       'durationMinutes': durationMinutes,
       'caloriesBurned': caloriesBurned,
       'routineId': routineId,
@@ -27,14 +28,24 @@ class WorkoutSession {
     };
   }
 
-  factory WorkoutSession.fromMap(Map<String, dynamic> map) {
+  factory WorkoutSession.fromMap(Map<String, dynamic> map, {String? docId}) {
+    DateTime parsedDate;
+    final rawDate = map['date'];
+    if (rawDate is Timestamp) {
+      parsedDate = rawDate.toDate();
+    } else if (rawDate is String) {
+      parsedDate = DateTime.tryParse(rawDate) ?? DateTime.now();
+    } else {
+      parsedDate = DateTime.now();
+    }
+
     return WorkoutSession(
-      id: map['id'] ?? '',
-      date: map['date'] != null ? DateTime.parse(map['date']) : DateTime.now(),
-      durationMinutes: map['durationMinutes'] ?? 0,
-      caloriesBurned: map['caloriesBurned'] ?? 0,
-      routineId: map['routineId'] ?? '',
-      routineTitle: map['routineTitle'] ?? '',
+      id: docId ?? map['id'] ?? '',
+      date: parsedDate,
+      durationMinutes: (map['durationMinutes'] as num?)?.toInt() ?? 0,
+      caloriesBurned: (map['caloriesBurned'] as num?)?.toInt() ?? 0,
+      routineId: map['routineId']?.toString() ?? '',
+      routineTitle: map['routineTitle']?.toString() ?? '',
     );
   }
 }
