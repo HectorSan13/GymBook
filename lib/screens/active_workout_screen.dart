@@ -17,11 +17,9 @@ class ActiveWorkoutScreen extends StatefulWidget {
 }
 
 class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
-  final TextEditingController _primaryController = TextEditingController();
-  final TextEditingController _secondaryController = TextEditingController();
-
-  // Permite ajustar manualmente el tipo de registro durante la sesión
-  final Map<String, TrackingType> _manualTrackingOverrides = {};
+  final TextEditingController _weightController = TextEditingController();
+  final TextEditingController _repsController = TextEditingController();
+  final TextEditingController _minutesController = TextEditingController();
 
   @override
   void initState() {
@@ -32,90 +30,45 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
 
   @override
   void dispose() {
-    _primaryController.dispose();
-    _secondaryController.dispose();
+    _weightController.dispose();
+    _repsController.dispose();
+    _minutesController.dispose();
     super.dispose();
   }
 
-  TrackingType _getTrackingType(Exercise exercise) {
-    return _manualTrackingOverrides[exercise.id] ?? exercise.effectiveTrackingType;
-  }
-
-  String _labelForType(TrackingType type) {
-    switch (type) {
-      case TrackingType.weightAndReps:
-        return 'Peso y reps';
-      case TrackingType.repsOnly:
-        return 'Solo reps';
-      case TrackingType.duration:
-        return 'Tiempo';
-      case TrackingType.cardio:
-        return 'Cardio';
-    }
-  }
-
   void _limpiarCampos() {
-    _primaryController.clear();
-    _secondaryController.clear();
+    _weightController.clear();
+    _repsController.clear();
+    _minutesController.clear();
   }
 
-  Future<void> _guardarSerie(Exercise ejercicioActual, TrackingType tipoActual) async {
-    final v1 = _primaryController.text.trim();
-    final v2 = _secondaryController.text.trim();
+  Future<void> _guardarSerie(Exercise ejercicioActual) async {
+    String registro;
+    String peso = '';
+    String reps = '';
+    String minutos = '';
 
-    String registro = '';
-    String? peso;
-    String? reps;
-    String? duracion;
-    String? distancia;
-
-    switch (tipoActual) {
-      case TrackingType.weightAndReps:
-        if (v1.isEmpty || v2.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Ingresa el peso y las repeticiones.')),
-          );
-          return;
-        }
-        peso = v1;
-        reps = v2;
-        registro = '$v1 kg x $v2 reps';
-        break;
-
-      case TrackingType.repsOnly:
-        if (v1.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Ingresa las repeticiones.')),
-          );
-          return;
-        }
-        reps = v1;
-        peso = v2.isEmpty ? null : v2;
-        registro = v2.isEmpty ? '$v1 reps' : '$v1 reps (+$v2 kg)';
-        break;
-
-      case TrackingType.duration:
-        if (v1.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Ingresa el tiempo en segundos.')),
-          );
-          return;
-        }
-        duracion = v1;
-        registro = '$v1 seg';
-        break;
-
-      case TrackingType.cardio:
-        if (v1.isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Ingresa los minutos de cardio.')),
-          );
-          return;
-        }
-        duracion = v1;
-        distancia = v2.isEmpty ? null : v2;
-        registro = v2.isEmpty ? '$v1 min' : '$v1 min • $v2 km';
-        break;
+    if (ejercicioActual.esCardio) {
+      // Cardio solo pide los minutos
+      minutos = _minutesController.text.trim();
+      if (minutos.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ingresa los minutos de cardio.')),
+        );
+        return;
+      }
+      registro = '$minutos min';
+    } else {
+      peso = _weightController.text.trim();
+      reps = _repsController.text.trim();
+      if (reps.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ingresa las repeticiones.')),
+        );
+        return;
+      }
+      // Si no pone peso  solo guardamos las reps
+      registro = peso.isEmpty ? '$reps reps' : '$peso kg x $reps reps';
     }
 
     final uid = FirebaseAuth.instance.currentUser?.uid ?? 'guest';
@@ -132,128 +85,16 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
       routineTitle: widget.routine.title,
       exerciseId: ejercicioActual.id,
       exerciseName: ejercicioActual.name,
-      trackingType: tipoActual,
       registro: registro,
       peso: peso,
       reps: reps,
-      duracion: duracion,
-      distancia: distancia,
+      minutos: minutos,
     );
 
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Registro guardado en Firebase: $registro')),
+      SnackBar(content: Text('Serie guardada en Firebase: $registro')),
     );
-  }
-
-  // Campos de entrada dinámicos según el tipo de ejercicio
-  Widget _buildTrackingInputs(TrackingType tipoActual) {
-    switch (tipoActual) {
-      case TrackingType.weightAndReps:
-        return Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _primaryController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Peso (kg)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _secondaryController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Repeticiones',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-
-      case TrackingType.repsOnly:
-        return Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _primaryController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: 'Repeticiones',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _secondaryController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Lastre kg (opc.)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-
-      case TrackingType.duration:
-        return TextField(
-          controller: _primaryController,
-          keyboardType: TextInputType.number,
-          decoration: InputDecoration(
-            labelText: 'Tiempo (segundos)',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(15),
-            ),
-          ),
-        );
-
-      case TrackingType.cardio:
-        return Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _primaryController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Minutos',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _secondaryController,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: InputDecoration(
-                  labelText: 'Distancia km (opc.)',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-    }
   }
 
   // Finalizar entrenamiento y registrar calorías + tiempo en Progreso
@@ -333,7 +174,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Tus metas diarias han sido actualizadas.',
+              'Tu progreso del día ya se actualizó.',
               style: TextStyle(fontSize: 12, color: isDarkMode ? Colors.white54 : Colors.black54),
             ),
           ],
@@ -364,7 +205,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: isDarkMode ? Colors.grey[900] : Colors.white,
         title: const Text('¿Descartar entrenamiento?'),
-        content: const Text('El tiempo transcurrido y las series registradas no se guardarán.'),
+        content: const Text('El tiempo de este entrenamiento no se guardará en tu progreso.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -398,7 +239,6 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
         final ejercicios = widget.routine.exercises;
         final index = service.currentExerciseIndex;
         final ejercicioActual = ejercicios[index];
-        final tipoActual = _getTrackingType(ejercicioActual);
         final seriesActuales = service.seriesDeHoy[ejercicioActual.id] ?? [];
 
         return Scaffold(
@@ -551,54 +391,52 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                     ),
                     const SizedBox(height: 14),
 
-                    // Selector de modo de registro
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: TrackingType.values.map((type) {
-                          final isSelected = tipoActual == type;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(
-                                _labelForType(type),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isSelected
-                                      ? (isDarkMode ? Colors.black : Colors.white)
-                                      : (isDarkMode ? Colors.white70 : Colors.black87),
+                    // Cardio solo pide minutos  los demas peso y repeticiones
+                    if (ejercicioActual.esCardio)
+                      TextField(
+                        controller: _minutesController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'Minutos',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                      )
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _weightController,
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                labelText: 'Peso (kg)',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(15),
                                 ),
                               ),
-                              selected: isSelected,
-                              showCheckmark: false,
-                              selectedColor: isDarkMode ? Colors.white : Colors.black,
-                              backgroundColor: isDarkMode ? Colors.grey[900] : Colors.grey[100],
-                              side: BorderSide(
-                                color: isDarkMode ? Colors.grey[700]! : Colors.grey[300]!,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              onSelected: (_) {
-                                setState(() {
-                                  _manualTrackingOverrides[ejercicioActual.id] = type;
-                                  _limpiarCampos();
-                                });
-                              },
                             ),
-                          );
-                        }).toList(),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: TextField(
+                              controller: _repsController,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                labelText: 'Repeticiones',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Inputs según el tipo de ejercicio
-                    _buildTrackingInputs(tipoActual),
                     const SizedBox(height: 16),
 
                     ElevatedButton(
-                      onPressed: () => _guardarSerie(ejercicioActual, tipoActual),
+                      onPressed: () => _guardarSerie(ejercicioActual),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isDarkMode ? Colors.white : Colors.black,
                         foregroundColor: isDarkMode ? Colors.black : Colors.white,
@@ -608,9 +446,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
                         ),
                       ),
                       child: Text(
-                        tipoActual == TrackingType.cardio || tipoActual == TrackingType.duration
-                            ? 'Guardar Registro'
-                            : 'Guardar Serie',
+                        ejercicioActual.esCardio ? 'Guardar Registro' : 'Guardar Serie',
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
@@ -736,7 +572,7 @@ class _ActiveWorkoutScreenState extends State<ActiveWorkoutScreen> {
   }
 }
 
-// Tarjeta de peso anterior optimizada: mantiene la conexión a Firebase
+// Tarjeta de peso anterior optimizada mantiene la conexión a Firebase
 // solo por ejercicio y no se reinicia con el avance del cronómetro por segundo.
 class _PreviousWeightCard extends StatefulWidget {
   final String uid;
