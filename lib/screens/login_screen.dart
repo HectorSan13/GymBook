@@ -58,6 +58,8 @@ class _LoginScreenState extends State<LoginScreen> {
         message = 'No existe ningún usuario con este correo.';
       } else if (e.code == 'wrong-password') {
         message = 'Contraseña incorrecta.';
+      } else if (e.code == 'invalid-credential') {
+        message = 'Correo o contraseña incorrectos.';
       } else if (e.code == 'invalid-email') {
         message = 'El formato del correo no es válido.';
       }

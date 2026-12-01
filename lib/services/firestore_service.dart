@@ -21,10 +21,10 @@ Future<void> addRoutine(String uid, String title, List<String> exerciseIds) {
 
   return rutinas
       .add({
-        'uid': uid,
-        'title': title,
-        'exerciseIds': exerciseIds,
-      })
+    'uid': uid,
+    'title': title,
+    'exerciseIds': exerciseIds,
+  })
       .then((value) => print('Rutina agregada correctamente'))
       .catchError((error) => print('Error al agregar rutina: $error'));
 }
@@ -41,9 +41,9 @@ Future<void> updateRoutine(
   return rutinas
       .doc(routineId)
       .update({
-        'title': title,
-        'exerciseIds': exerciseIds,
-      })
+    'title': title,
+    'exerciseIds': exerciseIds,
+  })
       .then((value) => print('Rutina actualizada correctamente'))
       .catchError((error) => print('Error al actualizar rutina: $error'));
 }
@@ -65,43 +65,45 @@ Future<void> saveExerciseProgress({
   required String routineTitle,
   required String exerciseId,
   required String exerciseName,
-  required String peso,
-  required String reps,
+  required String registro,
+  String peso = '',
+  String reps = '',
+  String minutos = '',
 }) {
-  final registro = '$peso kg x $reps reps';
-
   CollectionReference historial =
-      FirebaseFirestore.instance.collection('historial_series');
+  FirebaseFirestore.instance.collection('historial_series');
 
   historial
       .add({
-        'uid': uid,
-        'routineId': routineId,
-        'routineTitle': routineTitle,
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'peso': peso,
-        'reps': reps,
-        'registro': registro,
-        'fecha': Timestamp.now(),
-      })
+    'uid': uid,
+    'routineId': routineId,
+    'routineTitle': routineTitle,
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'peso': peso,
+    'reps': reps,
+    'minutos': minutos,
+    'registro': registro,
+    'fecha': Timestamp.now(),
+  })
       .then((value) => print('Serie guardada en historial'))
       .catchError((error) => print('Error al guardar en historial: $error'));
 
   CollectionReference progreso =
-      FirebaseFirestore.instance.collection('progreso_ejercicios');
+  FirebaseFirestore.instance.collection('progreso_ejercicios');
 
   return progreso
       .doc('${uid}_$exerciseId')
       .set({
-        'uid': uid,
-        'exerciseId': exerciseId,
-        'exerciseName': exerciseName,
-        'peso': peso,
-        'reps': reps,
-        'registro': registro,
-        'fecha': Timestamp.now(),
-      })
+    'uid': uid,
+    'exerciseId': exerciseId,
+    'exerciseName': exerciseName,
+    'peso': peso,
+    'reps': reps,
+    'minutos': minutos,
+    'registro': registro,
+    'fecha': Timestamp.now(),
+  })
       .then((value) => print('Progreso de ejercicio actualizado'))
       .catchError((error) => print('Error al actualizar progreso: $error'));
 }
@@ -109,6 +111,6 @@ Future<void> saveExerciseProgress({
 Stream<DocumentSnapshot> getLastExerciseProgressStream(
     String uid, String exerciseId) {
   CollectionReference progreso =
-      FirebaseFirestore.instance.collection('progreso_ejercicios');
+  FirebaseFirestore.instance.collection('progreso_ejercicios');
   return progreso.doc('${uid}_$exerciseId').snapshots();
 }

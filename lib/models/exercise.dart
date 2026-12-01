@@ -11,7 +11,7 @@ class Exercise {
     required this.description,
     required this.instructions,
   });
-// agregue nuevas condiciones para cada campo con lo que nos paso Dorx 
+// agregue nuevas condiciones para cada campo con lo que nos paso Dorx
   final String id;
   final String name;
   final String category;
@@ -22,4 +22,7 @@ class Exercise {
   final String type;
   final String description;
   final List<String> instructions;
+
+  // Los de cardio se registran con minutos  los demas con peso y repeticiones
+  bool get esCardio => category == 'Cardio';
 }

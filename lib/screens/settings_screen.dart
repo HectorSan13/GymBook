@@ -5,6 +5,7 @@ import 'package:gymbook/screens/welcome_screen.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:gymbook/screens/profile_screen.dart';
 import 'package:gymbook/services/user_service.dart';
+import 'package:gymbook/services/active_workout_service.dart';
 
 
 class SettingsScreen extends StatelessWidget {
@@ -28,6 +29,8 @@ class SettingsScreen extends StatelessWidget {
               try {
                 await eliminarCuenta();
                 photoNotifier.value = '';
+                // Si tenia un entrenamiento abierto lo cerramos
+                ActiveWorkoutService.instance.cancelWorkout();
                 if (context.mounted) {
                   Navigator.of(context).pushAndRemoveUntil(
                     MaterialPageRoute(builder: (context) => const WelcomeScreen()),
@@ -128,6 +131,8 @@ class SettingsScreen extends StatelessWidget {
                       onPressed: () async {
                         await FirebaseAuth.instance.signOut();
                         await GoogleSignIn().signOut();
+                        // Si tenia un entrenamiento abierto lo cerramos
+                        ActiveWorkoutService.instance.cancelWorkout();
                         if (context.mounted) {
                           Navigator.of(context).pushAndRemoveUntil(
                             MaterialPageRoute(

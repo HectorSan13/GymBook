@@ -30,9 +30,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Guarda el nombre y la foto, y regresa a Ajustes
   Future<void> _save() async {
     nicknameNotifier.value = _nameController.text;
-    photoNotifier.value = _photoPath;
     // El apodo tambien se guarda en Firestore
     await guardarApodo(_nameController.text);
+
+    // Si tiene foto la guardamos para que no se pierda al cerrar la app
+    if (_photoPath != '') {
+      try {
+        photoNotifier.value = await guardarFoto(_photoPath);
+      } catch (e) {
+        print('Error al guardar la foto: $e');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo guardar la foto: $e')),
+        );
+        return;
+      }
+    }
     if (!mounted) return;
     Navigator.pop(context);
   }

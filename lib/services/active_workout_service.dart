@@ -15,11 +15,8 @@ class ActiveWorkoutService extends ChangeNotifier {
   bool _isTimerRunning = false;
   Timer? _timer;
 
-  // Guarda las series de la sesión activa: { 'idEjercicio': ['60 kg x 10 reps', ...] }
+  // Guarda las series de la sesión activa
   final Map<String, List<String>> _seriesDeHoy = {};
-
-  // Historial de pesos anteriores de prueba
-  final Map<String, String> _pesoAnterior = {};
 
   // Getters
   bool get isWorkoutActive => _activeRoutine != null;
@@ -28,7 +25,6 @@ class ActiveWorkoutService extends ChangeNotifier {
   int get secondsElapsed => _secondsElapsed;
   bool get isTimerRunning => _isTimerRunning;
   Map<String, List<String>> get seriesDeHoy => _seriesDeHoy;
-  Map<String, String> get pesoAnterior => _pesoAnterior;
 
   String get formattedDuration {
     final hours = _secondsElapsed ~/ 3600;
@@ -61,6 +57,8 @@ class ActiveWorkoutService extends ChangeNotifier {
   }
 
   void _startTimer() {
+    // Cancelamos el anterior para que no corran dos cronometros al mismo tiempo
+    _timer?.cancel();
     _isTimerRunning = true;
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_isTimerRunning) {
@@ -114,7 +112,6 @@ class ActiveWorkoutService extends ChangeNotifier {
   void addSet(String exerciseId, String record) {
     _seriesDeHoy.putIfAbsent(exerciseId, () => []);
     _seriesDeHoy[exerciseId]!.add(record);
-    _pesoAnterior[exerciseId] = record;
     notifyListeners();
   }
 

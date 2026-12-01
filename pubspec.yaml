@@ -35,7 +35,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   syncfusion_flutter_charts: ^35.1.40+1
-  google_fonts: ^9.0.0
   firebase_core: ^5.1.0
   firebase_auth: ^7.0.1
   google_sign_in: ^6.2.2
@@ -44,6 +43,7 @@ dependencies:
   cloud_firestore: ^7.2.0
   firebase_messaging: ^17.1.0
   provider: ^6.1.5+1
+  path_provider: ^2.1.5
 
 dev_dependencies:
   flutter_test:
