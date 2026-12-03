@@ -148,9 +148,8 @@ class _RoutinesScreenState extends State<RoutinesScreen> {
                   return Padding(
                     padding: const EdgeInsets.all(20.0),
                     child: Center(
-                      child: Text(
-                        'Error al cargar rutinas: ${snapshot.error}',
-                      ),
+                      // No mostramos el error tecnico de Firestore
+                      child: const Text('No se pudieron cargar las rutinas.'),
                     ),
                   );
                 }

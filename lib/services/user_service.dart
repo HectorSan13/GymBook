@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:gymbook/main.dart';
+import 'package:gymbook/services/validaciones.dart';
 
 // Guarda al usuario en Firestore  junto con el token del celular
 Future<void> guardarUsuario(User user, String nombre) async {
@@ -12,7 +13,7 @@ Future<void> guardarUsuario(User user, String nombre) async {
   try {
     token = await FirebaseMessaging.instance.getToken() ?? '';
   } catch (e) {
-    print('No se pudo obtener el token: $e');
+    logError('No se pudo obtener el token', e);
   }
 
   // merge true para no borrar lo que ya tenga
