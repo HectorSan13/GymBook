@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:gymbook/screens/routines_screen.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:gymbook/services/user_service.dart';
+import 'package:gymbook/services/validaciones.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -39,10 +39,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (password.length < 6) {
+    // Validamos el correo antes de mandarlo a Firebase
+    if (!correoValido(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('El formato del correo no es válido.')),
+      );
+      return;
+    }
+
+    // Politica de contrasena: minimo 8 caracteres con letras y numeros
+    if (!passwordSegura(password)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('La contraseña debe tener al menos 6 caracteres.'),
+          content: Text('La contraseña debe tener mínimo 8 caracteres, con letras y números.'),
         ),
       );
       return;
@@ -66,12 +75,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             (route) => false,
       );
     } on FirebaseAuthException catch (e) {
-      String message = 'Error al crear la cuenta.';
-      if (e.code == 'email-already-in-use') {
-        message = 'Este correo ya está registrado en la plataforma.';
-      } else if (e.code == 'weak-password') {
+      // Mensaje generico para no confirmar que correos ya estan registrados
+      String message = 'No se pudo crear la cuenta. Revisa tus datos o intenta con otro correo.';
+      if (e.code == 'weak-password') {
         message = 'La contraseña es muy débil.';
       }
+      logError('Error en registro', e.code);
 
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -113,9 +122,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
             (route) => false,
       );
     } catch (e) {
+      // No mostramos el error tecnico al usuario
+      logError('Error con Google', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al conectar con Google: $e')),
+          const SnackBar(content: Text('No se pudo registrar con Google.')),
         );
       }
     } finally {

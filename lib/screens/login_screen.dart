@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:gymbook/screens/routines_screen.dart';
 import 'package:gymbook/services/user_service.dart';
+import 'package:gymbook/services/validaciones.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -53,16 +54,14 @@ class _LoginScreenState extends State<LoginScreen> {
             (route) => false,
       );
     } on FirebaseAuthException catch (e) {
-      String message = 'Ocurrió un error al iniciar sesión.';
-      if (e.code == 'user-not-found') {
-        message = 'No existe ningún usuario con este correo.';
-      } else if (e.code == 'wrong-password') {
-        message = 'Contraseña incorrecta.';
-      } else if (e.code == 'invalid-credential') {
-        message = 'Correo o contraseña incorrectos.';
+      // Mensaje generico para no decir si el correo existe o no
+      String message = 'Correo o contraseña incorrectos.';
+      if (e.code == 'too-many-requests') {
+        message = 'Demasiados intentos. Intenta más tarde.';
       } else if (e.code == 'invalid-email') {
         message = 'El formato del correo no es válido.';
       }
+      logError('Error en login', e.code);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -104,9 +103,11 @@ class _LoginScreenState extends State<LoginScreen> {
             (route) => false,
       );
     } catch (e) {
+      // No mostramos el error tecnico al usuario
+      logError('Error con Google', e);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al conectar con Google: $e')),
+          const SnackBar(content: Text('No se pudo iniciar sesión con Google.')),
         );
       }
     } finally {
