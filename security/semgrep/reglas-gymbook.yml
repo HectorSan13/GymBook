@@ -1,0 +1,42 @@
+# Reglas de Semgrep hechas para GymBook (SAST)
+# Cada regla busca un problema que salio en el modelado de amenazas
+rules:
+  - id: print-en-produccion
+    languages: [dart]
+    severity: WARNING
+    message: print() deja errores y datos en el log del celular. Usar logError() que solo imprime en debug. (T-03)
+    metadata:
+      cwe: "CWE-532"
+    patterns:
+      - pattern: print(...)
+      - pattern-not-inside: |
+          if (kDebugMode) { ... }
+    paths:
+      include: ["lib/"]
+
+  - id: enumeracion-de-usuarios
+    languages: [dart]
+    severity: WARNING
+    message: El mensaje cambia si el correo existe o no, asi se pueden adivinar cuentas. Usar mensaje generico. (T-03)
+    metadata:
+      cwe: "CWE-204"
+    pattern-either:
+      - pattern: $E.code == 'user-not-found'
+      - pattern: $E.code == 'wrong-password'
+      - pattern: $E.code == 'email-already-in-use'
+
+  - id: error-tecnico-en-pantalla
+    languages: [dart]
+    severity: WARNING
+    message: Se le muestra al usuario el error tecnico de Firebase o de la app. Mostrar un mensaje generico. (T-03)
+    metadata:
+      cwe: "CWE-209"
+    pattern-regex: Text\(\s*['"].*\$(\{snapshot\.error\}|e\b|\{e\})
+
+  - id: password-corta
+    languages: [dart]
+    severity: WARNING
+    message: La contrasena se acepta con menos de 8 caracteres. Usar passwordSegura(). (T-02)
+    metadata:
+      cwe: "CWE-521"
+    pattern-regex: password\.length\s*<\s*[1-7]\b

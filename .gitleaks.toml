@@ -1,0 +1,13 @@
+# Configuracion de Gitleaks para GymBook
+[extend]
+useDefault = true
+
+# Las API keys de Firebase  van dentro de la app y no son secretas.
+# Lo que protege los datos son las reglas de Firestore y la restriccion de la key.
+# Solo se permiten en estos dos archivos, en cualquier otro lado si truena.
+[allowlist]
+description = "Configuracion publica de Firebase"
+paths = [
+    '''android/app/google-services\.json''',
+    '''lib/firebase_options\.dart''',
+]
