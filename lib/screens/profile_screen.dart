@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:gymbook/main.dart';
 import 'package:gymbook/services/user_service.dart';
+import 'package:gymbook/services/validaciones.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -38,10 +39,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       try {
         photoNotifier.value = await guardarFoto(_photoPath);
       } catch (e) {
-        print('Error al guardar la foto: $e');
+        logError('Error al guardar la foto', e);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo guardar la foto: $e')),
+          const SnackBar(content: Text('No se pudo guardar la foto.')),
         );
         return;
       }

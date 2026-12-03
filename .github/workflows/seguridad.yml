@@ -1,0 +1,87 @@
+# Pipeline de seguridad de GymBook
+# Corre en cada push y pull request. Si algun paso falla, el cambio no pasa.
+name: Seguridad
+
+on:
+  push:
+    branches: [main, seguridad]
+  pull_request:
+    branches: [main]
+
+# El token del pipeline solo puede leer el repo
+permissions:
+  contents: read
+
+jobs:
+  # 1. Busca llaves, tokens o contrasenas en todo el historial de git
+  secretos:
+    name: Secretos (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        run: |
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks detect --source . --config .gitleaks.toml -v
+
+  # 2. SAST: busca codigo inseguro con nuestras reglas de Semgrep
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep
+        run: semgrep scan --config security/semgrep/reglas-gymbook.yml --metrics=off --error lib
+
+  # 3. SAST de Dart y pruebas unitarias
+  flutter:
+    name: Analisis de Dart y pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: flutter analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: flutter test
+        run: flutter test
+
+  # 4. SCA: revisa si alguna libreria de pubspec.lock tiene vulnerabilidades conocidas
+  dependencias:
+    name: Dependencias (OSV-Scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google/osv-scanner-action/osv-scanner-action@v1.9.2
+        with:
+          scan-args: |-
+            --lockfile=pubspec.lock
+
+  # 5. Ataca las reglas de Firestore en el emulador como un DAST de la base
+  reglas:
+    name: Pruebas de firestore.rules
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: security/firestore-tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm install
+      - name: Antes - reglas en modo prueba (aqui los ataques si funcionan)
+        continue-on-error: true
+        run: npm run test:antes
+      - name: Despues - nuestras reglas (todos los ataques deben fallar)
+        run: npm test
