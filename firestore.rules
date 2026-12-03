@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Reglas de seguridad de Cloud Firestore para GymBook
+// Todo lo que no este permitido aqui abajo queda bloqueado
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Que haya sesion iniciada
+    function logueado() {
+      return request.auth != null;
+    }
+
+    // Que el uid sea el del usuario que esta haciendo la peticion
+    function esDueno(uid) {
+      return logueado() && request.auth.uid == uid;
+    }
+
+    // Revisa que la rutina tenga datos correctos
+    function rutinaValida() {
+      return request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 40
+        && request.resource.data.exerciseIds is list
+        && request.resource.data.exerciseIds.size() > 0
+        && request.resource.data.exerciseIds.size() <= 30;
+    }
+
+    // Perfil del usuario: users/{uid}
+    match /users/{userId} {
+      allow read, write: if esDueno(userId);
+
+      // Sesiones de entrenamiento: users/{uid}/sessions
+      match /sessions/{sessionId} {
+        allow read, write: if esDueno(userId);
+      }
+    }
+
+    // Rutinas: cada documento guarda el uid de su dueno
+    match /rutinas/{rutinaId} {
+      allow read, delete: if esDueno(resource.data.uid);
+      allow create: if esDueno(request.resource.data.uid) && rutinaValida();
+      // al editar no se puede cambiar el dueno
+      allow update: if esDueno(resource.data.uid)
+        && esDueno(request.resource.data.uid)
+        && rutinaValida();
+    }
+
+    // Historial de series: cada documento guarda el uid
+    match /historial_series/{serieId} {
+      allow read, delete: if esDueno(resource.data.uid);
+      allow create: if esDueno(request.resource.data.uid);
+    }
+
+    // Ultimo peso por ejercicio, el id es uid_ejercicio
+    match /progreso_ejercicios/{docId} {
+      // si todavia no existe (primera vez del ejercicio) se deja leer porque no trae nada
+      allow get: if logueado() && (resource == null || resource.data.uid == request.auth.uid);
+      allow list, delete: if esDueno(resource.data.uid);
+      allow create: if esDueno(request.resource.data.uid)
+        && docId == request.auth.uid + '_' + request.resource.data.exerciseId;
+      allow update: if esDueno(resource.data.uid) && esDueno(request.resource.data.uid);
+    }
+  }
+}

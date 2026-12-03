@@ -4,6 +4,7 @@ import 'package:gymbook/models/exercise.dart';
 import 'package:gymbook/models/routine.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:gymbook/services/firestore_service.dart';
+import 'package:gymbook/services/validaciones.dart';
 
 class CreateRoutineScreen extends StatefulWidget {
   final Routine? routineToEdit;
@@ -104,6 +105,8 @@ class _CreateRoutineScreenState extends State<CreateRoutineScreen> {
                 padding: const EdgeInsets.all(16.0),
                 child: TextField(
                   controller: _nameController,
+                  // Limite de caracteres, igual que en las reglas de Firestore
+                  maxLength: maxNombreRutina,
                   decoration: const InputDecoration(
                     labelText: 'Nombre de la rutina',
                     hintText: 'Ej. Día de Hombro y Abdomen',
